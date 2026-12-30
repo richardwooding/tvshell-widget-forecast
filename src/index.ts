@@ -1,58 +1,92 @@
 import { defineWidget } from "@richardwooding/tvshell-widget-sdk";
+import { OpenMeteo, PlaceNotFound, readSettings, type Forecast } from "./api";
+import { CSS, layout, renderForecast, renderMessage, type Box } from "./view";
 
-interface Settings {
-  place?: string;
-  latitude?: number;
-  longitude?: number;
-  units?: "celsius" | "fahrenheit";
-}
+const REFRESH_MS = 30 * 60 * 1000;
 
 export default defineWidget({
   mount(root, ctx) {
-    root.innerHTML = `
-      <div style="box-sizing:border-box;height:100%;display:flex;flex-direction:column;justify-content:center;padding:var(--tv-gap)">
-        <div class="place" style="font-size:min(14cqh,10cqw);color:var(--tv-muted)"></div>
-        <div class="temp" style="font-size:min(46cqh,34cqw);font-weight:300;line-height:1"></div>
-      </div>`;
-    const place = root.querySelector<HTMLElement>(".place")!;
-    const temp = root.querySelector<HTMLElement>(".temp")!;
-    let timer = 0;
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    document.head.append(style);
+
+    const api = new OpenMeteo((url) => ctx.fetch(url));
+    let box: Box = { width: ctx.size?.width ?? 0, height: ctx.size?.height ?? 0 };
+    let data: Forecast | null = null;
+    let dataKey = "";
+    let message = "Loading…";
+    let timer: ReturnType<typeof setInterval> | undefined;
     let visible = true;
+    let seq = 0;
+
+    const keyOf = () => JSON.stringify(readSettings(ctx.settings));
+
+    function draw() {
+      const s = readSettings(ctx.settings);
+      const l = layout(box, s.days);
+      if (data) renderForecast(root, data, l);
+      else renderMessage(root, message, l);
+    }
 
     async function refresh() {
-      const s = ctx.settings as Settings;
-      place.textContent = s.place ?? "";
-      const unit = s.units === "fahrenheit" ? "fahrenheit" : "celsius";
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${s.latitude}&longitude=${s.longitude}` +
-        `&current=temperature_2m&temperature_unit=${unit}`;
+      const id = ++seq;
+      const key = keyOf();
       try {
-        const r = await ctx.fetch(url);
-        const data = await r.json();
-        temp.textContent = `${Math.round(data.current.temperature_2m)}°`;
-      } catch {
-        temp.textContent = "–";
+        const f = await api.forecast(readSettings(ctx.settings));
+        if (id !== seq) return;
+        data = f;
+        dataKey = key;
+      } catch (e) {
+        if (id !== seq) return;
+        // Keep showing the last forecast for the same settings if a refresh
+        // fails; otherwise say what went wrong.
+        if (!data || dataKey !== key) {
+          data = null;
+          message =
+            e instanceof PlaceNotFound
+              ? e.message
+              : e instanceof Error && e.message === "Set a place in the editor"
+                ? e.message
+                : "Couldn't load forecast";
+        }
       }
+      draw();
     }
 
     function schedule() {
       clearInterval(timer);
-      if (visible) timer = window.setInterval(refresh, 10 * 60 * 1000);
+      timer = undefined;
+      if (visible) timer = setInterval(() => void refresh(), REFRESH_MS);
     }
 
+    draw();
     void refresh();
     schedule();
+
     const offs = [
-      ctx.onSettings(() => void refresh()),
+      ctx.onSettings(() => {
+        if (keyOf() !== dataKey) {
+          data = null;
+          message = "Loading…";
+          draw();
+        }
+        void refresh();
+      }),
+      ctx.onSize((s) => {
+        box = { width: s.width, height: s.height };
+        draw();
+      }),
       ctx.onVisibility((v) => {
         visible = v;
         if (v) void refresh();
         schedule();
       }),
     ];
+
     return () => {
       clearInterval(timer);
       offs.forEach((off) => off());
+      style.remove();
     };
   },
 });

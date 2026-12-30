@@ -1,24 +1,24 @@
 {
-  "id": "io.github.your-name.weather",
-  "name": "Weather",
+  "id": "io.github.richardwooding.forecast",
+  "name": "Forecast",
   "version": "0.1.0",
-  "description": "Current temperature from Open-Meteo (no API key needed).",
-  "author": "Your Name",
-  "homepage": "https://github.com/your-name/tvshell-widget-weather",
+  "description": "Today's weather and the next few days from Open-Meteo (no API key needed).",
+  "author": "Richard Wooding",
+  "homepage": "https://github.com/richardwooding/tvshell-widget-forecast",
   "entry": "dist/index.js",
-  "sizes": [{ "w": 6, "h": 3 }, { "w": 4, "h": 3 }],
+  "sizes": [{ "w": 12, "h": 4 }, { "w": 8, "h": 4 }, { "w": 6, "h": 6 }, { "w": 16, "h": 4 }],
   "interactive": false,
-  "minRefreshSeconds": 600,
+  "minRefreshSeconds": 1800,
   "permissions": {
-    "hosts": ["api.open-meteo.com"]
+    "hosts": ["api.open-meteo.com", "geocoding-api.open-meteo.com"]
   },
   "settings": {
     "type": "object",
-    "required": ["latitude", "longitude"],
     "properties": {
-      "place": { "type": "string", "title": "Place name", "default": "Cape Town" },
-      "latitude": { "type": "number", "title": "Latitude", "default": -33.92, "minimum": -90, "maximum": 90 },
-      "longitude": { "type": "number", "title": "Longitude", "default": 18.42, "minimum": -180, "maximum": 180 },
+      "place": { "type": "string", "title": "Place name", "description": "A town or city, e.g. Cape Town or Lisbon", "default": "Cape Town" },
+      "latitude": { "type": "number", "title": "Latitude", "description": "Optional. Set both latitude and longitude to skip the place lookup.", "minimum": -90, "maximum": 90 },
+      "longitude": { "type": "number", "title": "Longitude", "description": "Optional. Set both latitude and longitude to skip the place lookup.", "minimum": -180, "maximum": 180 },
+      "days": { "type": "integer", "title": "Days ahead", "description": "Up to this many days are shown, as many as fit the tile.", "default": 5, "minimum": 3, "maximum": 7 },
       "units": { "type": "string", "title": "Units", "enum": ["celsius", "fahrenheit"], "default": "celsius" }
     }
   }
